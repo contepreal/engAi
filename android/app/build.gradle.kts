@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.dtclabs.fluentloopai"
+    namespace = "com.dtclabs.engAI"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
 
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.dtclabs.fluentloopai"
+        applicationId = "com.dtclabs.engAI"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
