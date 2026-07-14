@@ -10,9 +10,8 @@ abstract class AiContentService {
     required String level,
     required String theme,
     required String learnerProfile,
+    required List<String> excludedVocabulary,
   });
-
-  Future<String?> generateImageBase64({required String prompt});
 
   Future<PronunciationFeedback> evaluatePronunciation({
     required String targetText,

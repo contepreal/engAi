@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/widgets/copyable_text.dart';
 import '../../../shared/widgets/primary_action_button.dart';
 import '../../learning_history/providers/learning_history_provider.dart';
 import '../models/vocabulary_item.dart';
@@ -33,18 +32,45 @@ class _VocabularyDetailScreenState
     final item = widget.item;
     return Scaffold(
       appBar: AppBar(title: Text(item.word)),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: PrimaryActionButton(
+                label: 'Phát âm',
+                icon: Icons.volume_up,
+                isOutlined: true,
+                onPressed: () =>
+                    ref.read(ttsServiceProvider).speak(item.workplaceSentence),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PrimaryActionButton(
+                label: 'Luyện nói',
+                icon: Icons.mic,
+                onPressed: widget.onOpenSpeak == null
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        widget.onOpenSpeak?.call();
+                      },
+              ),
+            ),
+          ],
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
         children: [
-          _WordHeaderCard(
-            item: item,
-            onOpenSpeak: widget.onOpenSpeak,
-            onSaveVocabulary: _saveVocabulary,
-          ),
+          _WordHeaderCard(item: item, onSaveVocabulary: _saveVocabulary),
+          const SizedBox(height: 14),
+          _InfoCard(title: 'Ví dụ', children: [item.exampleSentence]),
           const SizedBox(height: 14),
           _InfoCard(
-            title: 'Ví dụ',
-            children: [item.exampleSentence, item.workplaceSentence],
+            title: 'Dùng trong công việc',
+            children: [item.workplaceSentence],
           ),
           const SizedBox(height: 14),
           _InfoCard(title: 'Collocations', children: item.collocations),
@@ -90,14 +116,9 @@ class _VocabularyDetailScreenState
 }
 
 class _WordHeaderCard extends StatelessWidget {
-  const _WordHeaderCard({
-    required this.item,
-    required this.onOpenSpeak,
-    required this.onSaveVocabulary,
-  });
+  const _WordHeaderCard({required this.item, required this.onSaveVocabulary});
 
   final VocabularyItem item;
-  final VoidCallback? onOpenSpeak;
   final VoidCallback onSaveVocabulary;
 
   @override
@@ -147,25 +168,12 @@ class _WordHeaderCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  CopyableText(
-                    item.simpleMeaningEn,
-                    copyLabel: 'Đã copy meaning',
-                  ),
+                  SelectableText(item.simpleMeaningEn),
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      PrimaryActionButton(
-                        label: 'Speak',
-                        icon: Icons.record_voice_over,
-                        onPressed: onOpenSpeak == null
-                            ? null
-                            : () {
-                                Navigator.of(context).pop();
-                                onOpenSpeak?.call();
-                              },
-                      ),
                       PrimaryActionButton(
                         label: 'Lưu từ này',
                         icon: Icons.bookmark_add_outlined,
@@ -206,7 +214,7 @@ class _InfoCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             for (final child in children) ...[
-              CopyableText(child, copyLabel: 'Đã copy sentence'),
+              SelectableText(child),
               if (child != children.last) const SizedBox(height: 8),
             ],
           ],
@@ -244,7 +252,7 @@ class _QuizCard extends StatelessWidget {
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            CopyableText(item.quizQuestion, copyLabel: 'Đã copy câu hỏi'),
+            SelectableText(item.quizQuestion),
             const SizedBox(height: 8),
             for (final option in item.quizOptions)
               RadioListTile<String>(

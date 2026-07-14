@@ -9,7 +9,12 @@ class AiPrompts {
     required String date,
     required String theme,
     required String learnerProfile,
+    required List<String> excludedVocabulary,
+    required bool isRetry,
   }) {
+    final excludedWords = excludedVocabulary.isEmpty
+        ? 'None'
+        : excludedVocabulary.join(', ');
     return '''
 Generate one daily English lesson.
 
@@ -20,6 +25,13 @@ Requirements:
 - Theme: $theme
 - Date: $date
 - Learner profile: $learnerProfile
+- Vocabulary that MUST NOT be reused: $excludedWords
+
+Freshness rules:
+- Choose 5 vocabulary items that are completely different from every excluded word.
+- Compare case-insensitively and do not return another inflection of an excluded word.
+- Prefer useful B2 workplace vocabulary from a different subtopic than the previous lesson.
+${isRetry ? '- This is a retry because the previous response reused old vocabulary. Be especially strict.' : ''}
 
 The lesson must contain:
 1. Exactly 5 vocabulary items
@@ -34,79 +46,14 @@ The lesson must contain:
    - 3 common collocations
    - one common mistake Vietnamese learners may make
    - one memory tip in Vietnamese
-   - one image generation prompt, no text inside image
    - exactly 10 speak loop items, increasing from word to natural workplace sentence
    - one multiple-choice quiz with 4 options and correct answer
 3. One phrasal verb lesson
 4. One short phrase video card, storyboard only, no actual video
 5. One role-play scenario for workplace communication
 
-Return ONLY valid JSON. No markdown. No explanation.
-
-JSON shape:
-{
-  "id": "string",
-  "date": "YYYY-MM-DD",
-  "level": "B2",
-  "theme": "string",
-  "vocabulary": [
-    {
-      "word": "string",
-      "ipa": "string",
-      "partOfSpeech": "string",
-      "meaningVi": "string",
-      "simpleMeaningEn": "string",
-      "exampleSentence": "string",
-      "workplaceSentence": "string",
-      "collocations": ["string", "string", "string"],
-      "commonMistakeVi": "string",
-      "memoryTipVi": "string",
-      "imagePrompt": "string",
-      "speakLoop": ["string", "string", "string", "string", "string", "string", "string", "string", "string", "string"],
-      "quizQuestion": "string",
-      "quizOptions": ["string", "string", "string", "string"],
-      "correctAnswer": "string"
-    }
-  ],
-  "phrasalVerb": {
-    "phrasalVerb": "string",
-    "meaningVi": "string",
-    "simpleMeaningEn": "string",
-    "useCases": ["string", "string", "string"],
-    "examples": ["string", "string", "string"],
-    "miniDialogue": ["string", "string", "string"],
-    "commonMistakeVi": "string",
-    "memoryTipVi": "string",
-    "practiceQuestion": "string",
-    "suggestedAnswer": "string",
-    "speakingDrillSentence": "string"
-  },
-  "phraseVideo": {
-    "phrase": "string",
-    "meaningVi": "string",
-    "exampleSentence": "string",
-    "hook": "string",
-    "scenes": [
-      {
-        "title": "string",
-        "visualDescription": "string",
-        "narration": "string"
-      }
-    ],
-    "voiceOver": "string",
-    "captions": ["string", "string", "string"],
-    "speakingChallenge": "string"
-  },
-  "roleplayScenario": {
-    "title": "string",
-    "aiRole": "string",
-    "learnerRole": "string",
-    "context": "string",
-    "goal": "string",
-    "openingMessage": "string",
-    "usefulPhrases": ["string", "string", "string"]
-  }
-}
+Return content that matches the supplied JSON schema. Keep every string concise
+and practical so the lesson loads quickly on mobile.
 ''';
   }
 
@@ -259,21 +206,6 @@ JSON shape:
   "explanationVi": "string",
   "usefulPhrases": ["string", "string", "string"]
 }
-''';
-  }
-
-  static String imagePrompt(String prompt) {
-    return '''
-Create a simple memorable educational illustration for a mobile English learning app.
-Audience: Vietnamese upper-intermediate English learners.
-Style:
-- clean mobile app illustration
-- bright but professional colors
-- simple characters
-- workplace context if possible
-- no text inside the image
-Prompt:
-$prompt
 ''';
   }
 }

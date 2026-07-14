@@ -7,6 +7,7 @@ import '../../features/learning_history/models/learned_vocabulary_record.dart';
 
 class LocalStorageService {
   static const _learnedVocabularyKey = 'learned_vocabulary_records';
+  static const _maxLessonBytes = 2 * 1024 * 1024;
 
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
@@ -24,8 +25,18 @@ class LocalStorageService {
   }
 
   Future<void> saveLesson(DailyLesson lesson) async {
+    final encoded = jsonEncode(lesson.toJson());
+    final sizeInBytes = utf8.encode(encoded).length;
+    if (sizeInBytes > _maxLessonBytes) {
+      throw StateError(
+        'Lesson payload is too large to store safely ($sizeInBytes bytes).',
+      );
+    }
     final prefs = await _prefs;
-    await prefs.setString(lessonKey(lesson.date), jsonEncode(lesson.toJson()));
+    final didSave = await prefs.setString(lessonKey(lesson.date), encoded);
+    if (!didSave) {
+      throw StateError('Could not persist the generated lesson.');
+    }
   }
 
   Future<String?> readSelectedVocabularyWord() async {

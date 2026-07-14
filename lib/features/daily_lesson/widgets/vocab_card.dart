@@ -1,21 +1,22 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/copyable_text.dart';
 import '../../../shared/widgets/primary_action_button.dart';
 import '../models/vocabulary_item.dart';
+
+enum VocabCardStatus { newWord, heard, spoken, done }
 
 class VocabCard extends StatelessWidget {
   const VocabCard({
     super.key,
     required this.item,
+    required this.status,
     required this.onTap,
     required this.onPractice,
     this.onListen,
   });
 
   final VocabularyItem item;
+  final VocabCardStatus status;
   final VoidCallback onTap;
   final VoidCallback onPractice;
   final VoidCallback? onListen;
@@ -67,26 +68,32 @@ class VocabCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      item.meaningVi,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          item.meaningVi,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        _StatusChip(status: status),
+                      ],
                     ),
                     const SizedBox(height: 8),
-                    CopyableText(
+                    Text(
                       item.workplaceSentence,
                       maxLines: 2,
-                      copyLabel: 'Đã copy sentence',
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: PrimaryActionButton(
-                        label: 'Speak',
+                        label: 'Luyện nói',
                         icon: Icons.mic,
                         onPressed: onPractice,
-                        isOutlined: true,
                       ),
                     ),
                   ],
@@ -96,6 +103,55 @@ class VocabCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.status});
+
+  final VocabCardStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final config = switch (status) {
+      VocabCardStatus.newWord => (
+        label: 'New',
+        icon: Icons.fiber_new,
+        color: scheme.surfaceContainerHighest,
+        foreground: scheme.onSurfaceVariant,
+      ),
+      VocabCardStatus.heard => (
+        label: 'Heard',
+        icon: Icons.volume_up,
+        color: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      VocabCardStatus.spoken => (
+        label: 'Spoken',
+        icon: Icons.mic,
+        color: scheme.tertiaryContainer,
+        foreground: scheme.onTertiaryContainer,
+      ),
+      VocabCardStatus.done => (
+        label: 'Done',
+        icon: Icons.check_circle,
+        color: scheme.primaryContainer,
+        foreground: scheme.onPrimaryContainer,
+      ),
+    };
+
+    return Chip(
+      visualDensity: VisualDensity.compact,
+      avatar: Icon(config.icon, size: 16, color: config.foreground),
+      label: Text(config.label),
+      labelStyle: TextStyle(
+        color: config.foreground,
+        fontWeight: FontWeight.w700,
+      ),
+      backgroundColor: config.color,
+      side: BorderSide.none,
     );
   }
 }
@@ -137,29 +193,13 @@ class _VocabularyImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderRadius = BorderRadius.circular(8);
-    final imageBase64 = item.imageBase64;
-    final imageUrl = item.imageUrl;
-
-    Widget child;
-    if (imageBase64 != null && imageBase64.isNotEmpty) {
-      child = Image.memory(
-        base64Decode(imageBase64),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _Placeholder(item: item),
-      );
-    } else if (imageUrl != null && imageUrl.isNotEmpty) {
-      child = Image.network(
-        imageUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _Placeholder(item: item),
-      );
-    } else {
-      child = _Placeholder(item: item);
-    }
-
     return ClipRRect(
       borderRadius: borderRadius,
-      child: SizedBox(width: size, height: height ?? size, child: child),
+      child: SizedBox(
+        width: size,
+        height: height ?? size,
+        child: _Placeholder(item: item),
+      ),
     );
   }
 }
@@ -172,25 +212,56 @@ class _Placeholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primaryContainer, scheme.tertiaryContainer],
-        ),
-      ),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(
-            item.word,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: scheme.onPrimaryContainer,
-              fontWeight: FontWeight.w800,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [scheme.primaryContainer, scheme.tertiaryContainer],
             ),
           ),
         ),
-      ),
+        Positioned(
+          right: -10,
+          top: -8,
+          child: Icon(
+            Icons.circle,
+            size: 42,
+            color: scheme.surface.withValues(alpha: 0.32),
+          ),
+        ),
+        Positioned(
+          left: -8,
+          bottom: -10,
+          child: Icon(
+            Icons.circle,
+            size: 34,
+            color: scheme.surface.withValues(alpha: 0.22),
+          ),
+        ),
+        Center(
+          child: Icon(
+            _iconForPartOfSpeech(item.partOfSpeech),
+            color: scheme.onPrimaryContainer,
+            size: 30,
+          ),
+        ),
+      ],
     );
+  }
+
+  IconData _iconForPartOfSpeech(String partOfSpeech) {
+    final value = partOfSpeech.toLowerCase();
+    if (value.contains('verb')) {
+      return Icons.directions_run;
+    }
+    if (value.contains('noun')) {
+      return Icons.inventory_2_outlined;
+    }
+    if (value.contains('adjective')) {
+      return Icons.auto_awesome;
+    }
+    return Icons.work_outline;
   }
 }

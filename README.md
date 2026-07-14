@@ -40,9 +40,7 @@ Important: putting an API key directly in a mobile app is only acceptable for MV
 ## Change Models
 
 ```bash
-flutter run \
-  --dart-define=OPENAI_TEXT_MODEL=your_text_model \
-  --dart-define=OPENAI_IMAGE_MODEL=your_image_model
+flutter run --dart-define=OPENAI_TEXT_MODEL=your_text_model
 ```
 
 OpenAI model names and endpoints are centralized in `lib/core/config/app_config.dart`. OpenAI request parsing is isolated in `lib/core/services/openai_content_service.dart`.

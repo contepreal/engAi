@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -8,6 +9,7 @@ import '../../features/roleplay/models/chat_message.dart';
 import '../../features/search/models/professional_english_result.dart';
 import '../../features/search/models/vocabulary_lookup_result.dart';
 import '../config/ai_prompts.dart';
+import '../config/ai_schemas.dart';
 import '../config/app_config.dart';
 import '../utils/json_utils.dart';
 import 'ai_content_service.dart';
@@ -17,6 +19,8 @@ class OpenAiContentService implements AiContentService {
     : _apiKey = apiKey,
       _client = client ?? http.Client();
 
+  static const _textRequestTimeout = Duration(seconds: 45);
+  static const _lessonRequestTimeout = Duration(seconds: 120);
   final String _apiKey;
   final http.Client _client;
 
@@ -26,46 +30,55 @@ class OpenAiContentService implements AiContentService {
     required String level,
     required String theme,
     required String learnerProfile,
+    required List<String> excludedVocabulary,
   }) async {
-    final text = await _generateText(
-      system: AiPrompts.dailyLessonSystem,
-      user: AiPrompts.dailyLessonUser(
-        date: date,
-        theme: theme,
-        learnerProfile: learnerProfile,
-      ),
-      temperature: 0.7,
-    );
-    return DailyLesson.fromJson(JsonUtils.decodeObjectFromText(text));
-  }
+    final excluded = excludedVocabulary
+        .map(_normalizeVocabulary)
+        .where((word) => word.isNotEmpty)
+        .toSet();
 
-  @override
-  Future<String?> generateImageBase64({required String prompt}) async {
-    final uri = Uri.parse('${AppConfig.openAiBaseUrl}/images/generations');
-    final response = await _client.post(
-      uri,
-      headers: _headers,
-      body: jsonEncode({
-        'model': AppConfig.imageModel,
-        'prompt': AiPrompts.imagePrompt(prompt),
-        'size': '1024x1024',
-        'n': 1,
-      }),
-    );
-    final json = _decodeResponse(response);
-    final data = json['data'];
-    if (data is List && data.isNotEmpty && data.first is Map) {
-      final first = Map<String, dynamic>.from(data.first as Map);
-      final base64 = first['b64_json']?.toString();
-      if (base64 != null && base64.isNotEmpty) {
-        return base64;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final text = await _generateText(
+        system: AiPrompts.dailyLessonSystem,
+        user: AiPrompts.dailyLessonUser(
+          date: date,
+          theme: theme,
+          learnerProfile: learnerProfile,
+          excludedVocabulary: excludedVocabulary,
+          isRetry: attempt > 0,
+        ),
+        temperature: attempt == 0 ? 0.7 : 0.9,
+        jsonSchemaName: 'daily_lesson',
+        jsonSchema: AiSchemas.dailyLesson,
+        maxOutputTokens: 10000,
+        timeout: _lessonRequestTimeout,
+      );
+      final generated =
+          DailyLesson.fromJson(JsonUtils.decodeObjectFromText(text)).copyWith(
+            id: 'ai-${DateTime.now().microsecondsSinceEpoch}',
+            date: date,
+            level: level,
+            theme: theme,
+          );
+      final repeatedWords = generated.vocabulary
+          .map((item) => item.word)
+          .where((word) => excluded.contains(_normalizeVocabulary(word)))
+          .toList();
+      if (repeatedWords.isEmpty) {
+        return generated;
       }
-      final url = first['url']?.toString();
-      if (url != null && url.isNotEmpty) {
-        return url;
+      if (attempt == 1) {
+        throw AiServiceException(
+          'OpenAI vẫn trả lại từ đã có: ${repeatedWords.join(', ')}.',
+        );
       }
     }
-    return null;
+
+    throw const AiServiceException('Không tạo được bộ từ vựng mới.');
+  }
+
+  String _normalizeVocabulary(String value) {
+    return value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   }
 
   @override
@@ -142,40 +155,67 @@ class OpenAiContentService implements AiContentService {
     required String system,
     required String user,
     required double temperature,
+    String? jsonSchemaName,
+    Map<String, dynamic>? jsonSchema,
+    int? maxOutputTokens,
+    Duration timeout = _textRequestTimeout,
   }) async {
     final uri = Uri.parse('${AppConfig.openAiBaseUrl}/responses');
-    final response = await _client.post(
-      uri,
-      headers: _headers,
-      body: jsonEncode({
-        'model': AppConfig.textModel,
-        'temperature': temperature,
-        'input': [
-          {
-            'role': 'system',
-            'content': [
-              {'type': 'input_text', 'text': system},
-            ],
+    final requestBody = <String, dynamic>{
+      'model': AppConfig.textModel,
+      'temperature': temperature,
+      if (maxOutputTokens != null) 'max_output_tokens': maxOutputTokens,
+      if (jsonSchema != null)
+        'text': {
+          'format': {
+            'type': 'json_schema',
+            'name': jsonSchemaName ?? 'structured_response',
+            'strict': true,
+            'schema': jsonSchema,
           },
-          {
-            'role': 'user',
-            'content': [
-              {'type': 'input_text', 'text': user},
-            ],
+        },
+      'input': [
+        {
+          'role': 'system',
+          'content': [
+            {'type': 'input_text', 'text': system},
+          ],
+        },
+        {
+          'role': 'user',
+          'content': [
+            {'type': 'input_text', 'text': user},
+          ],
+        },
+      ],
+    };
+    final response = await _client
+        .post(uri, headers: _headers, body: jsonEncode(requestBody))
+        .timeout(
+          timeout,
+          onTimeout: () {
+            throw AiServiceException(
+              'OpenAI request timed out after ${timeout.inSeconds} seconds.',
+            );
           },
-        ],
-      }),
-    );
+        );
 
     final json = _decodeResponse(response);
     return _extractOutputText(json);
   }
 
   Map<String, dynamic> _decodeResponse(http.Response response) {
-    final decoded = jsonDecode(response.body);
-    final json = decoded is Map<String, dynamic>
-        ? decoded
-        : Map<String, dynamic>.from(decoded as Map);
+    late final Map<String, dynamic> json;
+    try {
+      final decoded = jsonDecode(response.body);
+      json = decoded is Map<String, dynamic>
+          ? decoded
+          : Map<String, dynamic>.from(decoded as Map);
+    } on Object {
+      throw AiServiceException(
+        'OpenAI returned an invalid response (HTTP ${response.statusCode}).',
+      );
+    }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final message = json['error'] is Map
@@ -190,6 +230,14 @@ class OpenAiContentService implements AiContentService {
   }
 
   String _extractOutputText(Map<String, dynamic> json) {
+    if (json['status'] == 'incomplete') {
+      final details = json['incomplete_details'];
+      final reason = details is Map ? details['reason']?.toString() : null;
+      throw AiServiceException(
+        'OpenAI response was incomplete${reason == null ? '' : ': $reason'}.',
+      );
+    }
+
     final outputText = json['output_text'];
     if (outputText is String && outputText.trim().isNotEmpty) {
       return outputText;
@@ -207,6 +255,10 @@ class OpenAiContentService implements AiContentService {
           for (final part in content) {
             if (part is! Map) {
               continue;
+            }
+            final refusal = part['refusal'];
+            if (refusal is String && refusal.trim().isNotEmpty) {
+              throw AiServiceException('OpenAI refused the request: $refusal');
             }
             final text = part['text'] ?? part['output_text'];
             if (text is String && text.trim().isNotEmpty) {

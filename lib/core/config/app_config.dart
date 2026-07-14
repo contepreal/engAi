@@ -6,11 +6,6 @@ class AppConfig {
     defaultValue: 'gpt-4.1-mini',
   );
 
-  static const String imageModel = String.fromEnvironment(
-    'OPENAI_IMAGE_MODEL',
-    defaultValue: 'gpt-image-1',
-  );
-
   static const String apiKeyFromEnv = String.fromEnvironment('OPENAI_API_KEY');
 
   static const String defaultLevel = 'B2';

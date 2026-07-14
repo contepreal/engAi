@@ -15,6 +15,10 @@ class TtsService {
     await _tts.speak(text);
   }
 
+  Future<void> speakAndWait(String text) async {
+    await speak(text);
+  }
+
   Future<void> stop() => _tts.stop();
 
   Future<void> _configure() async {
@@ -24,6 +28,7 @@ class TtsService {
     await _tts.setLanguage('en-US');
     await _tts.setSpeechRate(0.46);
     await _tts.setPitch(1);
+    await _tts.awaitSpeakCompletion(true);
     _configured = true;
   }
 }

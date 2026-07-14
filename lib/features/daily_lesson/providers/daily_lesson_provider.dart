@@ -32,14 +32,38 @@ final speechServiceProvider = Provider<SpeechService>((ref) {
   return SpeechService();
 });
 
-final apiKeyProvider = FutureProvider<String?>((ref) async {
+enum ApiKeySource { mockMode, dartDefine, savedOnDevice }
+
+@immutable
+class ApiKeyStatus {
+  const ApiKeyStatus({required this.source, this.key});
+
+  final ApiKeySource source;
+  final String? key;
+
+  bool get hasKey => key != null && key!.trim().isNotEmpty;
+}
+
+final apiKeyStatusProvider = FutureProvider<ApiKeyStatus>((ref) async {
   final storedKey = await ref.watch(secureKeyServiceProvider).readApiKey();
   if (storedKey != null && storedKey.trim().isNotEmpty) {
-    return storedKey.trim();
+    return ApiKeyStatus(
+      source: ApiKeySource.savedOnDevice,
+      key: storedKey.trim(),
+    );
   }
 
   final envKey = AppConfig.apiKeyFromEnv.trim();
-  return envKey.isEmpty ? null : envKey;
+  if (envKey.isNotEmpty) {
+    return ApiKeyStatus(source: ApiKeySource.dartDefine, key: envKey);
+  }
+
+  return const ApiKeyStatus(source: ApiKeySource.mockMode);
+});
+
+final apiKeyProvider = FutureProvider<String?>((ref) async {
+  final status = await ref.watch(apiKeyStatusProvider.future);
+  return status.key;
 });
 
 final aiContentServiceProvider = FutureProvider<AiContentService>((ref) async {
@@ -64,6 +88,7 @@ class DailyLessonController extends ChangeNotifier {
   AsyncValue<DailyLesson> lesson = const AsyncValue.loading();
   VocabularyItem? selectedVocabulary;
   String? notice;
+  String? lastGenerationError;
   bool isGenerating = false;
 
   DailyLesson? get currentLesson => lesson.value;
@@ -96,27 +121,27 @@ class DailyLessonController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> generateTodayLesson() async {
+  Future<bool> generateTodayLesson() async {
     if (isGenerating) {
-      return;
+      return false;
     }
     isGenerating = true;
-    notice = null;
-    lesson = const AsyncValue.loading();
+    lastGenerationError = null;
+    notice = 'Đang tạo bài học mới bằng AI. Bạn vẫn có thể xem bài hiện tại.';
     notifyListeners();
 
     try {
       final service = await _ref.read(aiContentServiceProvider.future);
-      var generated = await service.generateDailyLesson(
+      final previousWords =
+          currentLesson?.vocabulary.map((item) => item.word).toList() ??
+          const <String>[];
+      final generated = await service.generateDailyLesson(
         date: _today(),
         level: AppConfig.defaultLevel,
         theme: AppConfig.defaultTheme,
         learnerProfile: AppConfig.learnerProfile,
+        excludedVocabulary: previousWords,
       );
-
-      if (service is OpenAiContentService) {
-        generated = await _attachImages(service, generated);
-      }
 
       generated.validate();
       await _ref.read(localStorageServiceProvider).saveLesson(generated);
@@ -125,13 +150,25 @@ class DailyLessonController extends ChangeNotifier {
       notice = service is OpenAiContentService
           ? 'Đã tạo bài học mới bằng AI.'
           : 'Chưa có API key, nên app dùng dữ liệu mẫu.';
-    } catch (error) {
-      final mock = MockAiContentService.mockLesson(date: _today());
-      await _ref.read(localStorageServiceProvider).saveLesson(mock);
-      lesson = AsyncValue.data(mock);
-      selectedVocabulary = mock.vocabulary.first;
-      notice =
-          'AI chưa tạo được bài học hợp lệ, app đã chuyển sang dữ liệu mẫu để bạn vẫn kiểm thử được.';
+      return true;
+    } catch (error, stackTrace) {
+      final errorMessage = _generationErrorMessage(error);
+      lastGenerationError = errorMessage;
+      debugPrint('Daily lesson generation failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (currentLesson == null) {
+        final mock = MockAiContentService.mockLesson(date: _today());
+        await _ref.read(localStorageServiceProvider).saveLesson(mock);
+        lesson = AsyncValue.data(mock);
+        selectedVocabulary = mock.vocabulary.first;
+        notice =
+            'AI chưa tạo được bài học. App đã dùng dữ liệu mẫu để bạn tiếp tục.';
+      } else {
+        notice =
+            'Không thể tạo bài mới: $errorMessage '
+            'Bài hiện tại và tiến độ vẫn được giữ nguyên.';
+      }
+      return false;
     } finally {
       isGenerating = false;
       notifyListeners();
@@ -146,30 +183,6 @@ class DailyLessonController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<DailyLesson> _attachImages(
-    OpenAiContentService service,
-    DailyLesson lesson,
-  ) async {
-    final vocabulary = <VocabularyItem>[];
-    for (final item in lesson.vocabulary) {
-      try {
-        final image = await service.generateImageBase64(
-          prompt: item.imagePrompt,
-        );
-        if (image != null && image.startsWith('http')) {
-          vocabulary.add(item.copyWith(imageUrl: image));
-        } else if (image != null && image.isNotEmpty) {
-          vocabulary.add(item.copyWith(imageBase64: image));
-        } else {
-          vocabulary.add(item);
-        }
-      } catch (_) {
-        vocabulary.add(item);
-      }
-    }
-    return lesson.copyWith(vocabulary: vocabulary);
-  }
-
   Future<void> _restoreSelectedVocabulary(DailyLesson loaded) async {
     final word = await _ref
         .read(localStorageServiceProvider)
@@ -178,6 +191,19 @@ class DailyLessonController extends ChangeNotifier {
       (item) => item.word == word,
       orElse: () => loaded.vocabulary.first,
     );
+  }
+
+  String _generationErrorMessage(Object error) {
+    if (error is AiServiceException) {
+      return error.message;
+    }
+    if (error is FormatException) {
+      return 'Dữ liệu AI không đúng cấu trúc: ${error.message}.';
+    }
+    if (error is StateError) {
+      return 'Không lưu được bài học: ${error.message}.';
+    }
+    return 'Đã xảy ra lỗi không xác định. Hãy thử lại.';
   }
 
   String _today() => DateFormat('yyyy-MM-dd').format(DateTime.now());

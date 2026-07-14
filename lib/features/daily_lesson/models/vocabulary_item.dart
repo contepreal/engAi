@@ -10,9 +10,6 @@ class VocabularyItem {
     required this.collocations,
     required this.commonMistakeVi,
     required this.memoryTipVi,
-    required this.imagePrompt,
-    this.imageBase64,
-    this.imageUrl,
     required this.speakLoop,
     required this.quizQuestion,
     required this.quizOptions,
@@ -29,9 +26,6 @@ class VocabularyItem {
   final List<String> collocations;
   final String commonMistakeVi;
   final String memoryTipVi;
-  final String imagePrompt;
-  final String? imageBase64;
-  final String? imageUrl;
   final List<String> speakLoop;
   final String quizQuestion;
   final List<String> quizOptions;
@@ -49,9 +43,6 @@ class VocabularyItem {
       collocations: _stringList(json['collocations']),
       commonMistakeVi: _string(json['commonMistakeVi']),
       memoryTipVi: _string(json['memoryTipVi']),
-      imagePrompt: _string(json['imagePrompt']),
-      imageBase64: _nullableString(json['imageBase64']),
-      imageUrl: _nullableString(json['imageUrl']),
       speakLoop: _stringList(json['speakLoop']),
       quizQuestion: _string(json['quizQuestion']),
       quizOptions: _stringList(json['quizOptions']),
@@ -71,9 +62,6 @@ class VocabularyItem {
       'collocations': collocations,
       'commonMistakeVi': commonMistakeVi,
       'memoryTipVi': memoryTipVi,
-      'imagePrompt': imagePrompt,
-      'imageBase64': imageBase64,
-      'imageUrl': imageUrl,
       'speakLoop': speakLoop,
       'quizQuestion': quizQuestion,
       'quizOptions': quizOptions,
@@ -92,9 +80,6 @@ class VocabularyItem {
     List<String>? collocations,
     String? commonMistakeVi,
     String? memoryTipVi,
-    String? imagePrompt,
-    String? imageBase64,
-    String? imageUrl,
     List<String>? speakLoop,
     String? quizQuestion,
     List<String>? quizOptions,
@@ -111,9 +96,6 @@ class VocabularyItem {
       collocations: collocations ?? this.collocations,
       commonMistakeVi: commonMistakeVi ?? this.commonMistakeVi,
       memoryTipVi: memoryTipVi ?? this.memoryTipVi,
-      imagePrompt: imagePrompt ?? this.imagePrompt,
-      imageBase64: imageBase64 ?? this.imageBase64,
-      imageUrl: imageUrl ?? this.imageUrl,
       speakLoop: speakLoop ?? this.speakLoop,
       quizQuestion: quizQuestion ?? this.quizQuestion,
       quizOptions: quizOptions ?? this.quizOptions,
@@ -130,7 +112,6 @@ class VocabularyItem {
       'simpleMeaningEn': simpleMeaningEn,
       'exampleSentence': exampleSentence,
       'workplaceSentence': workplaceSentence,
-      'imagePrompt': imagePrompt,
       'quizQuestion': quizQuestion,
       'correctAnswer': correctAnswer,
     };
@@ -154,14 +135,6 @@ class VocabularyItem {
   }
 
   static String _string(Object? value) => value?.toString().trim() ?? '';
-
-  static String? _nullableString(Object? value) {
-    final text = value?.toString().trim();
-    if (text == null || text.isEmpty) {
-      return null;
-    }
-    return text;
-  }
 
   static List<String> _stringList(Object? value) {
     if (value is List) {

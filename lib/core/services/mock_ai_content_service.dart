@@ -16,13 +16,11 @@ class MockAiContentService implements AiContentService {
     required String level,
     required String theme,
     required String learnerProfile,
+    required List<String> excludedVocabulary,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 350));
     return mockLesson(date: date);
   }
-
-  @override
-  Future<String?> generateImageBase64({required String prompt}) async => null;
 
   @override
   Future<PronunciationFeedback> evaluatePronunciation({
@@ -206,8 +204,6 @@ class MockAiContentService implements AiContentService {
               'Không dùng "feasible for do". Hãy dùng "feasible to do something".',
           memoryTipVi:
               'Hãy nhớ "feasible" gần nghĩa với "possible + practical", không chỉ là có thể về lý thuyết.',
-          imagePrompt:
-              'A project team checking a realistic Friday deadline on a planning board.',
           speakLoop: [
             'feasible',
             'a feasible plan',
@@ -248,8 +244,6 @@ class MockAiContentService implements AiContentService {
               'Đừng dùng "very substantial much". "Substantial" đã mang nghĩa mạnh.',
           memoryTipVi:
               'Nghĩ đến "substance" là phần cốt lõi, nên "substantial" là có trọng lượng thật.',
-          imagePrompt:
-              'A professional showing a chart with a clear improvement after a process change.',
           speakLoop: [
             'substantial',
             'substantial feedback',
@@ -284,8 +278,6 @@ class MockAiContentService implements AiContentService {
               '"Overlook" không phải lúc nào cũng là "nhìn qua". Trong công việc thường là "bỏ sót".',
           memoryTipVi:
               'Tưởng tượng bạn nhìn "over" một thứ và không thấy nó, tức là bỏ sót.',
-          imagePrompt:
-              'A project manager spotting a missed dependency on a clean task board.',
           speakLoop: [
             'overlook',
             'overlook a detail',
@@ -320,8 +312,6 @@ class MockAiContentService implements AiContentService {
           commonMistakeVi:
               'Không nói "clarify me". Hãy nói "clarify the point" hoặc "explain it to me".',
           memoryTipVi: '"Clear" là rõ ràng. "Clarify" là làm cho nó rõ hơn.',
-          imagePrompt:
-              'Two colleagues turning a confusing requirement into a clear checklist.',
           speakLoop: [
             'clarify',
             'clarify a point',
@@ -361,8 +351,6 @@ class MockAiContentService implements AiContentService {
               'Không dùng "constrainted". Tính từ đúng là "constrained" hoặc nói "there is a constraint".',
           memoryTipVi:
               'Nghĩ "constraint" là sợi dây buộc kế hoạch lại, khiến ta phải chọn cách thực tế.',
-          imagePrompt:
-              'A team balancing time, budget, and quality blocks on a project desk.',
           speakLoop: [
             'constraint',
             'time constraint',
