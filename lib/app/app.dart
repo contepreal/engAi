@@ -45,7 +45,7 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       body: SafeArea(child: pages[_index]),
       bottomNavigationBar: NavigationBar(
-        height: 62,
+        height: 56,
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
