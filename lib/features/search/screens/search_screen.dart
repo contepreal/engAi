@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../daily_lesson/widgets/speak_loop_widget.dart';
 import '../../../shared/widgets/copyable_text.dart';
 import '../../../shared/widgets/primary_action_button.dart';
 import '../models/professional_english_result.dart';
@@ -70,16 +71,30 @@ class _VocabularyLookupPaneState extends ConsumerState<_VocabularyLookupPane> {
   final _queryController = TextEditingController(text: 'tight deadline');
 
   @override
+  void initState() {
+    super.initState();
+    _queryController.addListener(_refreshInputState);
+  }
+
+  @override
   void dispose() {
+    _queryController.removeListener(_refreshInputState);
     _queryController.dispose();
     super.dispose();
+  }
+
+  void _refreshInputState() => setState(() {});
+
+  void _showSentencePractice(String sentence) {
+    _openSentencePractice(context, sentence);
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(searchToolsControllerProvider);
+    final hasQuery = _queryController.text.trim().isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
       children: [
         TextField(
           controller: _queryController,
@@ -104,13 +119,22 @@ class _VocabularyLookupPaneState extends ConsumerState<_VocabularyLookupPane> {
         ],
         const SizedBox(height: 18),
         if (controller.vocabularyResult == null)
-          const _EmptyCard(
-            title: 'Nhập một từ để tra nhanh',
-            body:
-                'Kết quả sẽ có nghĩa tiếng Việt, giải thích đơn giản, ví dụ cụ thể, collocations và lỗi thường gặp.',
-          )
+          if (hasQuery)
+            const _ReadyCard(
+              title: 'Sẵn sàng tra từ',
+              body: 'Bấm Tra từ để xem nghĩa, ví dụ công việc và collocations.',
+            )
+          else
+            const _EmptyCard(
+              title: 'Nhập một từ để tra nhanh',
+              body:
+                  'Kết quả sẽ có nghĩa tiếng Việt, giải thích đơn giản, ví dụ cụ thể, collocations và lỗi thường gặp.',
+            )
         else
-          _VocabularyResultCard(result: controller.vocabularyResult!),
+          _VocabularyResultCard(
+            result: controller.vocabularyResult!,
+            onPracticeSentence: _showSentencePractice,
+          ),
       ],
     );
   }
@@ -132,16 +156,30 @@ class _ProfessionalEnglishPaneState
   final _ideaController = TextEditingController(text: _sample);
 
   @override
+  void initState() {
+    super.initState();
+    _ideaController.addListener(_refreshInputState);
+  }
+
+  @override
   void dispose() {
+    _ideaController.removeListener(_refreshInputState);
     _ideaController.dispose();
     super.dispose();
+  }
+
+  void _refreshInputState() => setState(() {});
+
+  void _showSentencePractice(String sentence) {
+    _openSentencePractice(context, sentence);
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(searchToolsControllerProvider);
+    final hasIdea = _ideaController.text.trim().isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
       children: [
         TextField(
           controller: _ideaController,
@@ -181,22 +219,36 @@ class _ProfessionalEnglishPaneState
         ],
         const SizedBox(height: 18),
         if (controller.professionalResult == null)
-          const _EmptyCard(
-            title: 'From Vietnamese to Professional English',
-            body:
-                'Nhập ý bằng tiếng Việt, app sẽ tạo Natural, More professional, More direct và More diplomatic.',
-          )
+          if (hasIdea)
+            const _ReadyCard(
+              title: 'Sẵn sàng viết lại',
+              body:
+                  'Bấm Viết lại bằng tiếng Anh để tạo các phiên bản Natural, Professional và Diplomatic.',
+            )
+          else
+            const _EmptyCard(
+              title: 'From Vietnamese to Professional English',
+              body:
+                  'Nhập ý bằng tiếng Việt, app sẽ tạo Natural, Professional và Diplomatic.',
+            )
         else
-          _ProfessionalResultCard(result: controller.professionalResult!),
+          _ProfessionalResultCard(
+            result: controller.professionalResult!,
+            onPracticeSentence: _showSentencePractice,
+          ),
       ],
     );
   }
 }
 
 class _VocabularyResultCard extends StatelessWidget {
-  const _VocabularyResultCard({required this.result});
+  const _VocabularyResultCard({
+    required this.result,
+    required this.onPracticeSentence,
+  });
 
   final VocabularyLookupResult result;
+  final ValueChanged<String> onPracticeSentence;
 
   @override
   Widget build(BuildContext context) {
@@ -236,9 +288,17 @@ class _VocabularyResultCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        _ListCard(title: 'Ví dụ cụ thể', items: result.examples),
+        _ListCard(
+          title: 'Ví dụ cụ thể',
+          items: result.examples,
+          onPracticeSentence: onPracticeSentence,
+        ),
         const SizedBox(height: 12),
-        _ListCard(title: 'Ví dụ công việc', items: result.workplaceExamples),
+        _ListCard(
+          title: 'Ví dụ công việc',
+          items: result.workplaceExamples,
+          onPracticeSentence: onPracticeSentence,
+        ),
         const SizedBox(height: 12),
         _ChipCard(title: 'Collocations', items: result.collocations),
         const SizedBox(height: 12),
@@ -251,22 +311,36 @@ class _VocabularyResultCard extends StatelessWidget {
 }
 
 class _ProfessionalResultCard extends StatelessWidget {
-  const _ProfessionalResultCard({required this.result});
+  const _ProfessionalResultCard({
+    required this.result,
+    required this.onPracticeSentence,
+  });
 
   final ProfessionalEnglishResult result;
+  final ValueChanged<String> onPracticeSentence;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _ToneCard(title: 'Natural', text: result.natural),
+        _ToneCard(
+          title: 'Natural',
+          text: result.natural,
+          onPracticeSentence: onPracticeSentence,
+        ),
         const SizedBox(height: 12),
-        _ToneCard(title: 'More professional', text: result.moreProfessional),
+        _ToneCard(
+          title: 'Professional',
+          text: result.moreProfessional,
+          onPracticeSentence: onPracticeSentence,
+        ),
         const SizedBox(height: 12),
-        _ToneCard(title: 'More direct', text: result.moreDirect),
-        const SizedBox(height: 12),
-        _ToneCard(title: 'More diplomatic', text: result.moreDiplomatic),
+        _ToneCard(
+          title: 'Diplomatic',
+          text: result.moreDiplomatic,
+          onPracticeSentence: onPracticeSentence,
+        ),
         const SizedBox(height: 12),
         _ListCard(
           title: 'Vì sao dùng cách này?',
@@ -280,10 +354,15 @@ class _ProfessionalResultCard extends StatelessWidget {
 }
 
 class _ToneCard extends StatelessWidget {
-  const _ToneCard({required this.title, required this.text});
+  const _ToneCard({
+    required this.title,
+    required this.text,
+    required this.onPracticeSentence,
+  });
 
   final String title;
   final String text;
+  final ValueChanged<String> onPracticeSentence;
 
   @override
   Widget build(BuildContext context) {
@@ -301,6 +380,12 @@ class _ToneCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             CopyableText(text, copyLabel: 'Đã copy sentence'),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () => onPracticeSentence(text),
+              icon: const Icon(Icons.record_voice_over_outlined),
+              label: const Text('Luyện nói câu này'),
+            ),
           ],
         ),
       ),
@@ -309,10 +394,15 @@ class _ToneCard extends StatelessWidget {
 }
 
 class _ListCard extends StatelessWidget {
-  const _ListCard({required this.title, required this.items});
+  const _ListCard({
+    required this.title,
+    required this.items,
+    this.onPracticeSentence,
+  });
 
   final String title;
   final List<String> items;
+  final ValueChanged<String>? onPracticeSentence;
 
   @override
   Widget build(BuildContext context) {
@@ -331,6 +421,14 @@ class _ListCard extends StatelessWidget {
             const SizedBox(height: 10),
             for (final item in items.where((item) => item.isNotEmpty)) ...[
               CopyableText(item, copyLabel: 'Đã copy sentence'),
+              if (onPracticeSentence != null) ...[
+                const SizedBox(height: 6),
+                TextButton.icon(
+                  onPressed: () => onPracticeSentence!(item),
+                  icon: const Icon(Icons.record_voice_over_outlined),
+                  label: const Text('Luyện nói câu này'),
+                ),
+              ],
               const SizedBox(height: 8),
             ],
           ],
@@ -376,6 +474,45 @@ class _ChipCard extends StatelessWidget {
   }
 }
 
+class _ReadyCard extends StatelessWidget {
+  const _ReadyCard({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.touch_app_outlined, color: scheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(body),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyCard extends StatelessWidget {
   const _EmptyCard({required this.title, required this.body});
 
@@ -408,6 +545,33 @@ class _EmptyCard extends StatelessWidget {
       ),
     );
   }
+}
+
+void _openSentencePractice(BuildContext context, String sentence) {
+  final trimmed = sentence.trim();
+  if (trimmed.isEmpty) {
+    return;
+  }
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) {
+      return FractionallySizedBox(
+        heightFactor: 0.78,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: SpeakLoopWidget(
+              speakLoop: [trimmed],
+              storageKey: 'search:${trimmed.hashCode}',
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _ErrorText extends StatelessWidget {
