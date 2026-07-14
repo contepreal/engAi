@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -52,7 +54,7 @@ class RoleplayController extends ChangeNotifier {
       ),
     ];
     notifyListeners();
-    await _ref.read(ttsServiceProvider).speak(scenario!.openingMessage);
+    unawaited(_speakWithoutBlocking(scenario!.openingMessage));
   }
 
   Future<void> reset() async {
@@ -92,7 +94,7 @@ class RoleplayController extends ChangeNotifier {
         messages: messages,
         userTurnCount: userTurnCount,
       );
-      summary = reply.isFinished ? reply : null;
+      summary = reply.isFinished || userTurnCount >= 5 ? reply : null;
       messages = [
         ...messages,
         ChatMessage(
@@ -102,13 +104,21 @@ class RoleplayController extends ChangeNotifier {
           createdAt: DateTime.now(),
         ),
       ];
-      await _ref.read(ttsServiceProvider).speak(reply.reply);
+      unawaited(_speakWithoutBlocking(reply.reply));
     } catch (_) {
       errorMessage =
           'Không gửi được câu trả lời. Hãy thử lại hoặc dùng dữ liệu mẫu.';
     } finally {
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _speakWithoutBlocking(String text) async {
+    try {
+      await _ref.read(ttsServiceProvider).speak(text);
+    } catch (_) {
+      // Voice playback should not block or fail the roleplay conversation.
     }
   }
 
